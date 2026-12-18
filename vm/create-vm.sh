@@ -31,6 +31,8 @@ DISK=$VMDIR/$VMNAME.qcow2
 SSH=(ssh -i "$KEY" -p "$SSH_PORT" -o ConnectTimeout=5 -o BatchMode=yes
      -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$VMDIR/known_hosts"
      "$VM_USER@127.0.0.1")
+GH_KEY=${GH_KEY:-$HOME/.ssh/vm_ebpf}     # key registered on GitHub (skipped if missing)
+
 
 log() { echo -e "\e[1;34m==>\e[0m $*"; }
 die() { echo -e "\e[1;31mError:\e[0m $*" >&2; exit 1; }
@@ -60,6 +62,17 @@ done
 [ -r /dev/kvm ] && [ -w /dev/kvm ] \
     || die "/dev/kvm not usable by $USER: KVM needs the 'kvm' group or an admin"
 [ -f "$SCRIPT_DIR/fedorasetup.sh" ] || die "fedorasetup.sh must be next to this script"
+
+# ---- Defined, but its disk is gone (/goinfre flushed): forget it ----
+# libvirt keeps the VM definition in ~/.config/libvirt, which survives the flush
+if virsh dominfo "$VMNAME" &>/dev/null; then
+    OLD_DISK=$(virsh domblklist "$VMNAME" --inactive | awk '$1 == "vda" {print $2}')
+    if [ ! -f "$OLD_DISK" ]; then
+        log "Disk of '$VMNAME' is gone ($OLD_DISK): removing the old definition"
+        virsh destroy "$VMNAME" &>/dev/null || true      # only if still running
+        virsh undefine "$VMNAME" --snapshots-metadata >/dev/null
+    fi
+fi
 
 # ---- Already created: just start it ----
 if virsh dominfo "$VMNAME" &>/dev/null; then
@@ -126,6 +139,18 @@ wait_ssh
 log "Installing the eBPF toolchain"
 "${SSH[@]}" 'sudo bash -s' < "$SCRIPT_DIR/fedorasetup.sh"
 
+if [ -f "$GH_KEY" ]; then
+    log "GitHub key: $(basename "$GH_KEY")"
+    scp -i "$KEY" -P "$SSH_PORT" -o BatchMode=yes \
+        -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$VMDIR/known_hosts" \
+        "$GH_KEY" "$GH_KEY.pub" "$VM_USER@127.0.0.1:.ssh/"
+    "${SSH[@]}" "chmod 600 ~/.ssh/$(basename "$GH_KEY")
+        printf 'Host github.com\n    IdentityFile ~/.ssh/%s\n' $(basename "$GH_KEY") >> ~/.ssh/config
+        chmod 600 ~/.ssh/config
+        ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null"
+    "${SSH[@]}" 'ssh -T git@github.com' || true   # prints "Hi <user>!": exits 1 even on success
+fi
+
 log "Snapshot 'base-updated' (shutdown, snapshot, start)"
 virsh shutdown "$VMNAME" >/dev/null
 for _ in $(seq 60); do
@@ -135,6 +160,7 @@ done
 virsh snapshot-create-as "$VMNAME" --name base-updated
 virsh start "$VMNAME" >/dev/null
 wait_ssh
+
 
 virsh domifaddr $VMNAME
 
