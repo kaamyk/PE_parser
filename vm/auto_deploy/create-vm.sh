@@ -32,6 +32,8 @@ SSH=(ssh -i "$KEY" -p "$SSH_PORT" -o ConnectTimeout=5 -o BatchMode=yes
      -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$VMDIR/known_hosts"
      "$VM_USER@127.0.0.1")
 GH_KEY=${GH_KEY:-$HOME/.ssh/vm_ebpf}     # key registered on GitHub (skipped if missing)
+GH_REPO=https://github.com/<USERNAME>/<REPONAME>
+
 
 
 log() { echo -e "\e[1;34m==>\e[0m $*"; }

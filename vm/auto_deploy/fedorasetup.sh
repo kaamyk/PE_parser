@@ -24,3 +24,6 @@ clang --print-targets | grep -i bpf
 bpftool version
 # libbpf version
 pkg-config --modversion libbpf
+
+# Generate the 
+bpftool btf dump file /sys/kernel/btf/vmlinux format c > vmlinux.h
