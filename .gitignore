@@ -1,6 +1,7 @@
 # Specifics
 vmlinux.h
 .claude
+*.skel.h*
 
  
 # Prerequisites
