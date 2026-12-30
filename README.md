@@ -96,12 +96,52 @@ sudo cat /sys/kernel/debug/tracing/trace_pipe
 ```
 
 ## 4. Basic file structure and roles
-> Read minimal example to understand each file and its role.  
-Source(s): 
+> Read minimal example to understand each file, its role and structure.  
+Sources : 
 - https://nakryiko.com/posts/libbpf-bootstrap/
 - https://github.com/libbpf/libbpf-bootstrap/tree/master/examples/c/minimal.c  
 - https://github.com/libbpf/libbpf-bootstrap/tree/master/examples/c/minimal.bpf.c  
 - The .skel.h generated [here](#Comp_-_Generate_the_executable_&_run)
 
-### The file types
-Both files are C type. The ".bpf.c" file is a C restricted code, it defines the kernel space code.
+### File - The file types
+Sources:
+- [Skeleton object](https://libbpf.readthedocs.io/en/latest/libbpf_overview.html#bpf-object-skeleton-file)
+- [Objects naming convention](https://libbpf.readthedocs.io/en/latest/libbpf_naming_convention.html#objects)
+- [Man bpf_helpers](https://man7.org/linux/man-pages/man7/bpf-helpers.7.html)
+- [eBPF doc : helper functions](https://docs.ebpf.io/linux/) (See 'Helper functions' section)
+
+#### File - Skeleton file
+This is a generated file ([here](#Comp_-_Generate_the_executable)).   
+It includes 3 libraries : **errno**, **stdlib** and **libbpf**.  
+Multiple functions are declared and defined. Let's take **static void minimal_bpf__destroy()** as example.  
+```c
+	static void
+	minimal_bpf__destroy(struct minimal_bpf *obj) // <object_name>__<libbpf_function>
+	{
+		if (!obj)
+			return;
+		if (obj->skeleton)
+			bpf_object__destroy_skeleton(obj->skeleton); // function from bpf/libbpf.h
+		free(obj);
+	}
+```
+The skeleton generated defines multiple functions for the specified object.  
+
+#### File - C file
+ This file is the user space code. It is the program calling the bpf functions from our skeleton.  
+ **\*__open()** load the program and let the verifier check it.  
+ **\*__attach()** 
+
+#### File - BPF.C file
+This file contains the kernel space code. It contains the bpf functions.  
+In this file the bph_helpers library is included.  
+These function are used to interact with the system.
+
+## 5. File that do something
+> Analyse a file that catches syscalls.
+Sources:
+- https://nakryiko.com/posts/libbpf-bootstrap/
+- [ksyscall.c](https://github.com/libbpf/libbpf-bootstrap/tree/master/examples/c/ksyscall.c)
+- [ksyscall.bpf.c](https://github.com/libbpf/libbpf-bootstrap/tree/master/examples/c/ksyscall.bpf.c)  
+- [SEC macro](https://docs.ebpf.io/ebpf-library/libbpf/ebpf/SEC/)
+- [KProbes](https://docs.kernel.org/trace/kprobes.html)
